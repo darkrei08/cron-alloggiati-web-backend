@@ -1,0 +1,180 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Alloggiati Archive API",
+    "version": "0.1.0",
+    "description": "Local API for structure profiles, resumable receipt jobs and archive search."
+  },
+  "servers": [{"url": "http://localhost:8000"}],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Service is ready",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/structures": {
+      "get": {
+        "operationId": "listStructures",
+        "responses": {
+          "200": {
+            "description": "Structure profiles visible to the local operator",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructureList"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/jobs": {
+      "post": {
+        "operationId": "createReceiptJob",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreateJob"}}}
+        },
+        "responses": {
+          "202": {
+            "description": "Job accepted or matched to an existing idempotent job",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Job"}}}
+          },
+          "422": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}": {
+      "parameters": [{"$ref": "#/components/parameters/JobId"}],
+      "get": {
+        "operationId": "getJob",
+        "responses": {
+          "200": {
+            "description": "Job state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Job"}}}
+          },
+          "404": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/v1/archive": {
+      "get": {
+        "operationId": "searchArchive",
+        "parameters": [
+          {"name": "structure_id", "in": "query", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "from", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}},
+          {"name": "to", "in": "query", "required": true, "schema": {"type": "string", "format": "date"}},
+          {"name": "protocol", "in": "query", "schema": {"type": "string", "maxLength": 64}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified archive entries",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ArchiveList"}}}
+          },
+          "422": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "JobId": {"name": "jobId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+    },
+    "responses": {
+      "Problem": {
+        "description": "RFC 9457-style problem response",
+        "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "required": ["status", "contract_version"],
+        "properties": {"status": {"const": "ok"}, "contract_version": {"type": "string", "const": "0.1.0"}},
+        "additionalProperties": false
+      },
+      "Structure": {
+        "type": "object",
+        "required": ["id", "display_name", "apartment_ids", "vault_reference"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "display_name": {"type": "string", "minLength": 1, "maxLength": 160},
+          "apartment_ids": {"type": "array", "items": {"type": "string", "maxLength": 64}},
+          "vault_reference": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        "additionalProperties": false
+      },
+      "StructureList": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": {"data": {"type": "array", "items": {"$ref": "#/components/schemas/Structure"}}, "meta": {"$ref": "#/components/schemas/Meta"}},
+        "additionalProperties": false
+      },
+      "CreateJob": {
+        "type": "object",
+        "required": ["structure_id", "from", "to", "idempotency_key"],
+        "properties": {
+          "structure_id": {"type": "string", "format": "uuid"},
+          "from": {"type": "string", "format": "date"},
+          "to": {"type": "string", "format": "date"},
+          "idempotency_key": {"type": "string", "minLength": 16, "maxLength": 200}
+        },
+        "additionalProperties": false
+      },
+      "Job": {
+        "type": "object",
+        "required": ["id", "structure_id", "state", "from", "to", "contract_version"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "structure_id": {"type": "string", "format": "uuid"},
+          "state": {"type": "string", "enum": ["pending", "running", "succeeded", "skipped", "permanent_failure"]},
+          "from": {"type": "string", "format": "date"},
+          "to": {"type": "string", "format": "date"},
+          "contract_version": {"type": "string", "const": "0.1.0"},
+          "resume_cursor": {"type": ["string", "null"], "maxLength": 200},
+          "last_error_code": {"type": ["string", "null"], "maxLength": 80}
+        },
+        "additionalProperties": false
+      },
+      "ArchiveEntry": {
+        "type": "object",
+        "required": ["structure_id", "receipt_date", "sha256", "verification_status"],
+        "properties": {
+          "structure_id": {"type": "string", "format": "uuid"},
+          "receipt_date": {"type": "string", "format": "date"},
+          "protocol": {"type": ["string", "null"], "maxLength": 64},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "verification_status": {"type": "string", "enum": ["verified", "corrupt", "unverified"]}
+        },
+        "additionalProperties": false
+      },
+      "ArchiveList": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": {"data": {"type": "array", "items": {"$ref": "#/components/schemas/ArchiveEntry"}}, "meta": {"$ref": "#/components/schemas/Meta"}},
+        "additionalProperties": false
+      },
+      "Meta": {
+        "type": "object",
+        "required": ["contract_version", "count"],
+        "properties": {"contract_version": {"type": "string", "const": "0.1.0"}, "count": {"type": "integer", "minimum": 0}},
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["type", "title", "status", "code", "detail", "request_id"],
+        "properties": {
+          "type": {"type": "string", "format": "uri-reference"},
+          "title": {"type": "string", "maxLength": 160},
+          "status": {"type": "integer", "minimum": 400, "maximum": 599},
+          "code": {"type": "string", "maxLength": 80},
+          "detail": {"type": "string", "maxLength": 1000},
+          "request_id": {"type": "string", "maxLength": 100}
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

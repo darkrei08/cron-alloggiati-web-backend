@@ -2,6 +2,17 @@
 
 Laravel API and PostgreSQL metadata service for structure profiles, job state, archive search, audit events and local sessions.
 
-The backend does not automate the portal or store raw credentials. It consumes the shared contracts from the master repository and communicates with the worker through versioned API/job boundaries.
+This repository currently contains the smallest contract-facing API scaffold for health, structure listing, receipt job creation/status and safe RFC 9457-style problems. PostgreSQL is authoritative for profiles and jobs. Credentials are represented only by a vault reference; portal SOAP retrieval remains out of scope.
 
-Planned stack: Laravel 12, PHP 8.4, PostgreSQL and Redis. See the master specification in `../docs/wayfinder/alloggiati-archive/spec.md` when this repository is checked out as a submodule.
+## Contract pin
+
+The scaffold consumes the master contract at commit `6d492d6`; the copied files are under `contracts/`.
+
+## Local checks
+
+```sh
+php tests/ContractTest.php
+php -l app/Support/ApiContract.php
+```
+
+Laravel dependencies are declared in `composer.json` but are not installed in this child repository. Full Laravel integration tests and database migrations are therefore blocked until the Laravel/PostgreSQL runtime is provisioned.
