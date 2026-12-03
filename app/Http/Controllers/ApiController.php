@@ -100,7 +100,8 @@ final class ApiController
         try {
             ProcessReceiptJob::dispatch($job->id);
         } catch (Throwable) {
-            return $this->problem('dependency_unavailable', 503, 'A required local dependency is unavailable.', $requestId);
+            // The job row already exists; returning 503 would hide its id from the caller.
+            $job->refresh();
         }
         return $this->jobResponse($job, 202);
     }

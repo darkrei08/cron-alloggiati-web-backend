@@ -68,14 +68,15 @@ final class ProcessReceiptJob implements ShouldQueue, ShouldBeUnique
             $response = Http::acceptJson()
                 ->withHeaders(['X-Worker-Token' => $workerToken])
                 ->timeout((int) env('WORKER_TIMEOUT_SECONDS', 3600))
-                ->post($workerUrl . '/internal/v1/receipt-jobs', [
+                ->post($workerUrl . '/internal/v1/receipt-jobs', array_filter([
                     'contract_version' => '0.1.0',
                     'job_id' => (string) $job->id,
                     'structure_id' => (string) $job->structure_id,
                     'from' => $job->from->format('Y-m-d'),
                     'to' => $job->to->format('Y-m-d'),
                     'vault_reference' => (string) $structure->vault_reference,
-                ]);
+                    'resume_cursor' => $job->resume_cursor,
+                ], static fn (mixed $value): bool => $value !== null));
         } catch (Throwable $exception) {
             $job->update(['last_error_code' => 'worker_unavailable']);
             throw new RuntimeException('worker dispatch failed', 0, $exception);
