@@ -15,6 +15,7 @@ use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -134,6 +135,82 @@ final class ApiController
                 ->map(static fn (ArchiveEntry $entry): array => ApiContract::archive($entry->toArray()))
                 ->values()
                 ->all();
+        } catch (Throwable) {
+            return $this->problem('dependency_unavailable', 503, 'A required local dependency is unavailable.', $requestId);
+        }
+
+        return response()->json([
+            'data' => $data,
+            'meta' => ['contract_version' => ApiContract::VERSION, 'count' => count($data)],
+        ]);
+    }
+
+    /** Optional vector search: off unless the deployment flag and the structure opt-in agree. */
+    public function search(Request $request): JsonResponse
+    {
+        $requestId = ApiContract::requestId($request->header('X-Request-Id'));
+        if (!filter_var(env('VECTOR_SEARCH_ENABLED', false), FILTER_VALIDATE_BOOL)) {
+            return $this->problem('search_disabled', 404, 'Vector search is not enabled.', $requestId);
+        }
+        try {
+            $input = ApiContract::validateSearch($request->query());
+        } catch (InvalidArgumentException $exception) {
+            return $this->problem('validation_error', 422, $exception->getMessage(), $requestId);
+        }
+
+        try {
+            $structure = StructureProfile::query()->find($input['structure_id']);
+        } catch (Throwable) {
+            return $this->problem('dependency_unavailable', 503, 'A required local dependency is unavailable.', $requestId);
+        }
+        if ($structure === null) {
+            return $this->problem('structure_not_found', 404, 'The requested structure does not exist.', $requestId);
+        }
+        if ($structure->vector_search_enabled !== true) {
+            return $this->problem('search_disabled', 403, 'Vector search is not enabled for this structure.', $requestId);
+        }
+
+        $workerUrl = rtrim((string) env('WORKER_URL', 'http://worker:8080'), '/');
+        $workerToken = (string) env('WORKER_SHARED_TOKEN', '');
+        if ($workerUrl === '' || $workerToken === '') {
+            return $this->problem('dependency_unavailable', 503, 'A required local dependency is unavailable.', $requestId);
+        }
+
+        $started = hrtime(true);
+        try {
+            $response = Http::acceptJson()
+                ->withHeaders(['X-Worker-Token' => $workerToken])
+                ->timeout((int) env('WORKER_SEARCH_TIMEOUT_SECONDS', 30))
+                ->post($workerUrl . '/internal/v1/search', [
+                    'structure_id' => $input['structure_id'],
+                    'query' => $input['query'],
+                    'limit' => $input['limit'],
+                ]);
+        } catch (Throwable) {
+            return $this->problem('dependency_unavailable', 503, 'A required local dependency is unavailable.', $requestId);
+        }
+        $durationMs = (int) round((hrtime(true) - $started) / 1000000);
+        if ($response->status() === 400 && ($response->json('code') ?? null) === 'index_unavailable') {
+            return $this->problem('index_unavailable', 404, 'The structure index is not built.', $requestId);
+        }
+        if ($response->failed()) {
+            return $this->problem('dependency_unavailable', 503, 'A required local dependency is unavailable.', $requestId);
+        }
+
+        $payload = $response->json();
+        $rawResults = is_array($payload) ? ($payload['results'] ?? null) : null;
+        if (!is_array($rawResults)) {
+            return $this->problem('dependency_unavailable', 503, 'A required local dependency is unavailable.', $requestId);
+        }
+        $data = array_map(static fn (array $row): array => ApiContract::searchResult($row), $rawResults);
+
+        try {
+            DB::table('vector_search_audits')->insert([
+                'id' => (string) Str::uuid(),
+                'structure_id' => $input['structure_id'],
+                'result_count' => count($data),
+                'duration_ms' => max(0, $durationMs),
+            ]);
         } catch (Throwable) {
             return $this->problem('dependency_unavailable', 503, 'A required local dependency is unavailable.', $requestId);
         }

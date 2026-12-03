@@ -79,4 +79,39 @@ check(str_contains($queueJob, "internal/v1/receipt-jobs"), 'worker dispatch endp
 check(str_contains($queueJob, 'X-Worker-Token'), 'worker dispatch authentication missing');
 check(str_contains($queueJob, 'validatedWorkerResponse'), 'worker response validation missing');
 
+$search = ApiContract::validateSearch([
+    'structure_id' => $valid['structure_id'],
+    'query' => 'ospite Rossi',
+    'limit' => '5',
+]);
+check($search === ['structure_id' => $valid['structure_id'], 'query' => 'ospite Rossi', 'limit' => 5], 'search contract changed');
+foreach ([
+    ['query' => '   ', 'limit' => 5],
+    ['query' => str_repeat('x', 301), 'limit' => 5],
+    ['query' => 'ok', 'limit' => 0],
+    ['query' => 'ok', 'limit' => 51],
+    ['query' => 'ok', 'limit' => 5, 'raw_sql' => '1'],
+] as $index => $candidate) {
+    try {
+        ApiContract::validateSearch(['structure_id' => $valid['structure_id']] + $candidate);
+        throw new RuntimeException('invalid search payload accepted: ' . $index);
+    } catch (InvalidArgumentException $exception) {
+        check($exception->getMessage() === 'Request shape is invalid.', 'search rejection message changed');
+    }
+}
+$searchResult = ApiContract::searchResult([
+    'receipt_date' => '2026-11-23',
+    'sha256' => str_repeat('a', 64),
+    'chunk' => '0',
+    'score' => '0.5',
+    'text' => 'ospite Rossi camera 3',
+    'vector' => [1, 2, 3],
+]);
+check($searchResult['chunk'] === 0 && $searchResult['score'] === 0.5, 'search result types changed');
+check(!array_key_exists('vector', $searchResult), 'search result exposes the raw vector');
+$controller = file_get_contents(__DIR__ . '/../app/Http/Controllers/ApiController.php');
+check(str_contains($controller, 'VECTOR_SEARCH_ENABLED'), 'search deployment flag missing');
+check(str_contains($controller, 'vector_search_enabled'), 'search structure opt-in missing');
+check(str_contains($controller, 'vector_search_audits'), 'search audit write missing');
+
 echo "PASS: contract core\n";

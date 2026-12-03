@@ -11,4 +11,5 @@ Route::prefix('v1')->group(static function (): void {
     Route::post('/jobs', [ApiController::class, 'createJob']);
     Route::get('/jobs/{jobId}', [ApiController::class, 'getJob']);
     Route::get('/archive', [ApiController::class, 'archive']);
+    Route::get('/search', [ApiController::class, 'search']);
 });

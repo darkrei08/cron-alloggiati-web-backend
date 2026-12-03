@@ -99,6 +99,45 @@ final class ApiContract
         ];
     }
 
+    /** @return array{structure_id:string,query:string,limit:int} */
+    public static function validateSearch(array $input): array
+    {
+        $allowed = ['structure_id', 'query', 'limit'];
+        if (array_diff(array_keys($input), $allowed) !== []) {
+            throw new InvalidArgumentException('Request shape is invalid.');
+        }
+        $structureId = $input['structure_id'] ?? null;
+        if (!is_string($structureId) || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $structureId) !== 1) {
+            throw new InvalidArgumentException('Request shape is invalid.');
+        }
+        $query = $input['query'] ?? null;
+        if (!is_string($query) || trim($query) === '' || mb_strlen($query) > 300) {
+            throw new InvalidArgumentException('Request shape is invalid.');
+        }
+
+        $limit = $input['limit'] ?? 10;
+        if (is_string($limit) && ctype_digit($limit)) {
+            $limit = (int) $limit;
+        }
+        if (!is_int($limit) || $limit < 1 || $limit > 50) {
+            throw new InvalidArgumentException('Request shape is invalid.');
+        }
+
+        return ['structure_id' => $structureId, 'query' => $query, 'limit' => $limit];
+    }
+
+    /** @return array<string, mixed> */
+    public static function searchResult(array $row): array
+    {
+        return [
+            'receipt_date' => (string) $row['receipt_date'],
+            'sha256' => (string) $row['sha256'],
+            'chunk' => (int) $row['chunk'],
+            'score' => (float) $row['score'],
+            'text' => (string) $row['text'],
+        ];
+    }
+
     public static function requestId(?string $candidate): string
     {
         if ($candidate !== null && preg_match('/^[A-Za-z0-9._:-]{1,100}$/', $candidate) === 1) {

@@ -17,7 +17,7 @@ final class StructureProfile extends Model
 
     protected function casts(): array
     {
-        return ['apartment_ids' => 'array'];
+        return ['apartment_ids' => 'array', 'vector_search_enabled' => 'bool'];
     }
 
     public function jobs(): HasMany
