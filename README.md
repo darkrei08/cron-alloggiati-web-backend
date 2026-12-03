@@ -2,7 +2,9 @@
 
 Laravel API and PostgreSQL metadata service for structure profiles, job state, archive search, audit events and local sessions.
 
-This repository currently contains the smallest contract-facing API scaffold for health, structure listing, receipt job creation/status and safe RFC 9457-style problems. PostgreSQL is authoritative for profiles and jobs. Credentials are represented only by a vault reference; portal SOAP retrieval remains out of scope.
+This repository currently contains the smallest contract-facing API scaffold for health, structure listing, receipt job creation/status, receipt search and safe RFC 9457-style problems. The optional
+vector search route stays off unless `VECTOR_SEARCH_ENABLED` is true and the structure
+opted in; it records result count and duration, never the query. PostgreSQL is authoritative for profiles and jobs. Credentials are represented only by a vault reference; portal SOAP retrieval remains out of scope.
 
 ## Contract pin
 
