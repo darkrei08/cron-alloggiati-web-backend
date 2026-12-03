@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
@@ -19,8 +20,8 @@ return new class extends Migration {
             $table->timestampsTz();
             $table->index(['structure_id', 'receipt_date']);
             $table->index(['structure_id', 'protocol']);
-            $table->check("verification_status in ('verified', 'corrupt', 'unverified')");
         });
+        DB::statement("ALTER TABLE archive_entries ADD CONSTRAINT archive_entries_verification_status_check CHECK (verification_status in ('verified', 'corrupt', 'unverified'))");
     }
 
     public function down(): void

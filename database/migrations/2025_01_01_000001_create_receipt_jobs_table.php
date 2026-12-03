@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
@@ -20,8 +21,8 @@ return new class extends Migration {
             $table->string('last_error_code', 80)->nullable();
             $table->timestampsTz();
             $table->unique(['structure_id', 'idempotency_key']);
-            $table->check("state in ('pending', 'running', 'succeeded', 'skipped', 'permanent_failure')");
         });
+        DB::statement("ALTER TABLE receipt_jobs ADD CONSTRAINT receipt_jobs_state_check CHECK (state in ('pending', 'running', 'succeeded', 'skipped', 'permanent_failure'))");
     }
 
     public function down(): void
