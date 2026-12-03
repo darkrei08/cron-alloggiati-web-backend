@@ -19,6 +19,11 @@ COPY app/Models /app/app/Models
 COPY app/Support /app/app/Support
 COPY routes/api.php /app/routes/api.php
 COPY database/migrations /app/database/migrations
+# Laravel's create-project .env ships sqlite defaults and shadows the Compose
+# DB_* variables in the `artisan serve` child process, so every HTTP request
+# would open an empty sqlite file instead of PostgreSQL. All settings come
+# from the container environment, so the file is dropped.
+RUN rm -f /app/.env
 COPY docker-entrypoint.sh /usr/local/bin/alloggiati-backend
 
 RUN chmod +x /usr/local/bin/alloggiati-backend
