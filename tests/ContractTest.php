@@ -75,5 +75,8 @@ check(str_contains($queueJob, 'ShouldBeUnique'), 'unique dispatch guard missing'
 check(str_contains($queueJob, 'WithoutOverlapping'), 'execution overlap guard missing');
 check(str_contains($queueJob, 'expireAfter(3600)'), 'overlap lock expiry missing');
 check(str_contains($queueJob, 'releaseAfter(30)'), 'overlap retry delay missing');
+check(str_contains($queueJob, "internal/v1/receipt-jobs"), 'worker dispatch endpoint missing');
+check(str_contains($queueJob, 'X-Worker-Token'), 'worker dispatch authentication missing');
+check(str_contains($queueJob, 'validatedWorkerResponse'), 'worker response validation missing');
 
 echo "PASS: contract core\n";
